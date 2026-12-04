@@ -13,6 +13,7 @@ import {
   PROCESSING_FILENAME,
 } from "./lib/constants.js";
 import { normalizeDomain } from "./lib/helpers.js";
+import { buildSnapshot, writeSnapshot } from "./lib/recovery.js";
 import {
   extractDomain,
   isComment,
@@ -25,8 +26,11 @@ import {
 const flags = process.argv.slice(2);
 const preview = flags.includes("--preview");
 const details = flags.includes("--details");
-if (flags.some(flag => !["--preview", "--details"].includes(flag)) || (details && !preview)) {
-  throw new Error("Usage: node cf_list_create.js [--preview [--details]]");
+const destinations = flags.filter(flag => flag.startsWith("--snapshot="));
+const snapshotPath = destinations[0]?.slice("--snapshot=".length);
+if (flags.some(flag => !["--preview", "--details"].includes(flag) && !flag.startsWith("--snapshot=")) ||
+    destinations.length > 1 || (destinations.length && !snapshotPath) || ((details || snapshotPath) && !preview)) {
+  throw new Error("Usage: node cf_list_create.js [--preview [--details] [--snapshot=FILE]]");
 }
 
 const allowlistFilename = existsSync(PROCESSING_FILENAME.OLD_ALLOWLIST)
@@ -150,6 +154,7 @@ if (preview) {
     throw new Error("Preview requires CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID");
   }
   // Use a dedicated GET-only transport: no Cloudflare writes, webhook callbacks or redirects.
+  const fetchedItems = new Map();
   const readList = async (path) => {
     const response = await fetch(`${API_HOST}/accounts/${encodeURIComponent(ACCOUNT_ID)}/gateway${path}`, {
       method: "GET",
@@ -166,9 +171,21 @@ if (preview) {
         result.result_info.total_count !== result.result.length) {
       throw new Error("Cloudflare Gateway did not return all lists");
     }
+    if (snapshotPath && path !== "/lists") {
+      const match = /^\/lists\/([^/]+)\/items\?/.exec(path);
+      if (!match) throw new Error("Unexpected list path in preview");
+      fetchedItems.set(decodeURIComponent(match[1]), result.result);
+    }
     return result;
   };
   const plan = await planZeroTrustListSync(domains, readList);
+  if (snapshotPath) {
+    const snapshot = buildSnapshot(ACCOUNT_ID, plan.cgpsLists.map(({ id, name }) => ({
+      id, name, items: fetchedItems.get(id),
+    })));
+    await writeSnapshot(resolve(snapshotPath), snapshot);
+    console.log(`Saved a private snapshot of ${snapshot.lists.length} managed lists (local only).`);
+  }
   console.log("Gateway list preview (read only; no changes applied)");
   console.log(`Total: +${plan.additionCount} / -${plan.removalCount}`);
   if (plan.blockedReason) console.log(`Apply blocked: ${plan.blockedReason}`);

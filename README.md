@@ -122,3 +122,19 @@ The preview only reads Gateway list data and does not modify lists, rules or
 scheduled runs. It also reports when the configured removal limit would block
 the plan (20% by default; override with `CGPS_MAX_REMOVAL_PERCENT`). The existing `npm run dry` still only processes the local inputs
 after downloading them; it does not compare with Gateway.
+
+Each downloaded source must return a successful, non-empty list with at least
+one usable domain. A failed source leaves the previous merged input intact and
+stops the command. The resulting files are replaced only after validation.
+
+#### Private snapshots and recovery preview
+
+`npm run preview -- --snapshot=/path/to/private/before.json` saves a
+checksummed, account-bound snapshot of the managed Gateway lists without writing
+to Cloudflare. Use a path outside the repository and do not publish it as a CI
+artifact. Existing snapshots are never overwritten. To see what restoring
+would change, capture a second snapshot and run
+`npm run restore-preview -- before.json current.json`. This command is offline.
+It reports item/description changes; missing, renamed or new lists require
+manual review. It does not delete lists, update DNS rules or apply a restore.
+
