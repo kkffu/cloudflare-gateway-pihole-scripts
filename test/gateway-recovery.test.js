@@ -90,3 +90,42 @@ test("rejects empty/HTML sources and joins valid sources with a newline", () => 
   });
   assert.equal(await readFile(path,"utf8"),"first.example\nsecond.example\n");
 }));
+
+test("workflow snapshot gate stops drift before PATCH and permits a verified plan", () => inTemp(async root => {
+  const list = fileURLToPath(new URL("../cf_list_create.js", import.meta.url));
+  const saved = join(root, "before.json");
+  const network = join(root, "cloudflare-mock.mjs");
+  await writeFile(join(root, "allowlist.txt"), "allowed.example.com\n");
+  const before = Array.from({ length: 10 }, (_, i) => `old${i}.example.com`);
+  await writeFile(join(root, "blocklist.txt"), [...before.slice(0, 9), "new.example.com"].join("\n") + "\n");
+  await writeFile(network, `
+    import assert from "node:assert/strict";
+    let mutations = 0;
+    process.on("exit", () => { if (mutations !== Number(process.env.EXPECT_WRITES)) process.exitCode = 61; });
+    globalThis.fetch = async (url, opts) => {
+      const p = new URL(url).pathname;
+      if (opts.method === "GET" && p.endsWith("/gateway/lists"))
+        return Response.json({ success:true,result:[{id:"safe-id",name:"CGPS List - Chunk 1",type:"DOMAIN"}] });
+      if (opts.method === "GET" && p.endsWith("/safe-id/items"))
+        return Response.json({ success:true,result:${JSON.stringify(before)}.map((value, index) => ({value,description:process.env.SIMULATE_DRIFT && index===0 ? "changed" : "before"})),result_info:{total_count:10} });
+      if (opts.method === "PATCH" && p.endsWith("/safe-id")) {
+        mutations++;
+        const patch = JSON.parse(opts.body);
+        assert.deepEqual(patch.remove,["old9.example.com"]);
+        assert.deepEqual(patch.append.map(x=>x.value),["new.example.com"]);
+        return Response.json({success:true,result:{}});
+      }
+      process.exit(63);
+    };
+  `);
+  const env = { PATH:process.env.PATH, CLOUDFLARE_ACCOUNT_ID:"test", CLOUDFLARE_API_TOKEN:"test" };
+  const run = (args, extra) => spawnSync(process.execPath,["--import",network,list,...args],
+    {cwd:root,encoding:"utf8",env:{...env,...extra}});
+  const preview = run(["--preview", `--snapshot=${saved}`], {EXPECT_WRITES:"0"});
+  assert.equal(preview.status,0,preview.stderr);
+  const drift = run([`--apply-after-snapshot=${saved}`], {EXPECT_WRITES:"0",SIMULATE_DRIFT:"yes"});
+  assert.equal(drift.status,1,drift.stderr);
+  assert.match(drift.stderr,/changed after the backup/);
+  const apply = run([`--apply-after-snapshot=${saved}`], {EXPECT_WRITES:"1"});
+  assert.equal(apply.status,0,apply.stderr);
+}));
