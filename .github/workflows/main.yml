@@ -1,15 +1,25 @@
 name: Update Filter Lists
 
 on:
-  schedule:
-    - cron: "17 */3 * * *"
   push:
     branches:
       - main
   workflow_dispatch:
+  workflow_call:
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
+      CLOUDFLARE_LIST_ITEM_LIMIT:
+        required: false
+      DISCORD_WEBHOOK_URL:
+        required: false
+      PING_URL:
+        required: false
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: gateway-dns-sync-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -96,10 +106,3 @@ jobs:
         env:
           PING_URL: ${{ secrets.PING_URL }}
 
-  keepalive:
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - uses: liskin/gh-workflow-keepalive@f72ff1a1336129f29bf0166c0fd0ca6cf1bcb38c # v1
