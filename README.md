@@ -119,6 +119,18 @@ The offline recovery preview reports item and description changes. Missing,
 renamed, and new lists require manual review. It does not restore, delete
 lists, or update DNS rules. Never publish the private key or plaintext backup.
 
+### Docker image for this fork
+
+The [container workflow](.github/workflows/build.yml) builds the checked-out
+commit for `linux/amd64` and `linux/arm64`, publishes it to
+`ghcr.io/kkffu/cloudflare-gateway-pihole-scripts`, and verifies both platforms
+at the published digest. Relevant changes on `main`, published releases, and
+the Docker workflow's **Run workflow** button can trigger it independently of
+the DNS sync. On `main`, the package receives `main`, `latest`, and commit
+tags. Release builds also receive their release tag. Authenticate to GHCR
+when the package requires access. Building or publishing does not run the
+container or touch your Cloudflare account.
+
 ### December 2026 changes in this fork
 
 - Corrected the three-hour cron and kept push and manual triggers distinct.

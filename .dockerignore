@@ -1,0 +1,16 @@
+.git
+.github
+node_modules
+.env
+.env.*
+**/.env
+**/.env.*
+*.pem
+**/*.pem
+*.key
+**/*.key
+*.cms
+**/*.cms
+*.log
+coverage
+test
