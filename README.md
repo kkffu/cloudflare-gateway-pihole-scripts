@@ -110,3 +110,15 @@ To see if e.g. your filter lists are valid without actually changing anything in
 ## License
 
 MIT License. See `LICENSE` for more information.
+
+
+### Read-only Gateway preview
+
+Run `npm run download` first to refresh the local inputs, then `npm run preview`
+to compare them with the managed Gateway lists. Use
+`npm run preview -- --details` to print the exact added and removed domains.
+Use a Cloudflare API token scoped to **Zero Trust Read**, plus the account ID.
+The preview only reads Gateway list data and does not modify lists, rules or
+scheduled runs. It also reports when the configured removal limit would block
+the plan (20% by default; override with `CGPS_MAX_REMOVAL_PERCENT`). The existing `npm run dry` still only processes the local inputs
+after downloading them; it does not compare with Gateway.
