@@ -137,4 +137,20 @@ would change, capture a second snapshot and run
 `npm run restore-preview -- before.json current.json`. This command is offline.
 It reports item/description changes; missing, renamed or new lists require
 manual review. It does not delete lists, update DNS rules or apply a restore.
+For CI on this public fork, the scheduled job uses the checked-out commit, runs
+the tests and validates sources. Before applying, it saves a CMS-encrypted
+copy of the snapshot as a short-lived artifact and aborts if the live lists
+changed after capture. Only the public encryption certificate is in GitHub.
+For an authorized recovery, download the encrypted artifact and decrypt
+using the private recovery key kept separately:
+
+```sh
+openssl cms -decrypt -binary -inform DER -in gateway-before.cms \
+  -recip .github/gateway-backup-recipient.pem -inkey /private/recovery-key.pem \
+  | gzip -dc > /private/before.json
+```
+
+Do not publish that key or the decrypted snapshot. Recovery remains explicit;
+no process automatically deletes lists or rolls back a live account.
+
 
