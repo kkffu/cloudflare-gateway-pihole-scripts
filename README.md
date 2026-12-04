@@ -110,3 +110,47 @@ To see if e.g. your filter lists are valid without actually changing anything in
 ## License
 
 MIT License. See `LICENSE` for more information.
+
+
+### Read-only Gateway preview
+
+Run `npm run download` first to refresh the local inputs, then `npm run preview`
+to compare them with the managed Gateway lists. Use
+`npm run preview -- --details` to print the exact added and removed domains.
+Use a Cloudflare API token scoped to **Zero Trust Read**, plus the account ID.
+The preview only reads Gateway list data and does not modify lists, rules or
+scheduled runs. It also reports when the configured removal limit would block
+the plan (20% by default; override with `CGPS_MAX_REMOVAL_PERCENT`). The existing `npm run dry` still only processes the local inputs
+after downloading them; it does not compare with Gateway.
+
+Each downloaded source must return a successful, non-empty list with at least
+one usable domain. A failed source leaves the previous merged input intact and
+stops the command. The resulting files are replaced only after validation.
+
+#### Private snapshots and recovery preview
+
+`npm run preview -- --snapshot=/path/to/private/before.json` saves a
+checksummed, account-bound snapshot of the managed Gateway lists without writing
+to Cloudflare. Use a path outside the repository and do not publish it as a CI
+artifact. Existing snapshots are never overwritten. To see what restoring
+would change, capture a second snapshot and run
+`npm run restore-preview -- before.json current.json`. This command is offline.
+It reports item/description changes; missing, renamed or new lists require
+manual review. It does not delete lists, update DNS rules or apply a restore.
+For CI on this public fork, the scheduled job uses the checked-out commit, runs
+the tests and validates sources. Before applying, it saves a CMS-encrypted
+copy of the snapshot as a short-lived artifact and aborts if the live lists
+changed after capture. Only the public encryption certificate is in GitHub.
+For an authorized recovery, download the encrypted artifact and decrypt
+using the private recovery key kept separately:
+
+```sh
+openssl cms -decrypt -binary -inform DER -in gateway-before.cms \
+  -recip .github/gateway-backup-recipient.pem -inkey /private/recovery-key.pem \
+  | gzip -dc > /private/before.json
+```
+
+Do not publish that key or the decrypted snapshot. Recovery remains explicit;
+no process automatically deletes lists or rolls back a live account.
+
+
