@@ -45,25 +45,94 @@ Cloudflare Gateway allows you to create custom rules to filter HTTP, DNS, and ne
 
 ### Running in GitHub Actions
 
-These scripts can be run using GitHub Actions so your filters will be automatically updated and pushed to Cloudflare Gateway. This is useful if you are using a frequently updated blocklist.
+This fork runs the code from the exact repository commit checked out by
+[Update Filter Lists](.github/workflows/main.yml), not the upstream `v1` branch.
+The workflow is triggered by:
 
-Please note that:
-- GitHub Actions wasn't intended to be used for this purpose, therefore the local options are recommended.
-- the GitHub Action downloads the recommended blocklists and whitelist by default. You can change this behavior by setting Actions variables.
+- The schedule `17 */3 * * *`: once every three hours at minute 17 (UTC).
+- A push to `main`, unless CI is explicitly skipped.
+- The optional **Run workflow** button in Actions.
 
-1. Create a new empty, private repository. Forking or public repositories are discouraged, but supported - although the script never leaks your API keys and GitHub Actions secrets are automatically redacted from the logs, it's better to be safe than sorry. There is **no need to use the "Sync fork" button** if you're doing that! The GitHub Action downloads the latest code regardless of what's in your forked repository.
-2. Create the following GitHub Actions secrets in your repository settings:
-   - `CLOUDFLARE_API_TOKEN`: Your Cloudflare API Token with Zero Trust read and edit permissions
-   - `CLOUDFLARE_ACCOUNT_ID`: Your Cloudflare account ID
-   - `CLOUDFLARE_LIST_ITEM_LIMIT`: The maximum number of blocked domains allowed for your Cloudflare Zero Trust plan. Default to 300,000. Optional if you are using the free plan.
-   - `PING_URL`: /Optional/ The HTTP(S) URL to ping (using curl) after the GitHub Action has successfully updated your filters. Useful for monitoring.
-   - `DISCORD_WEBHOOK_URL`: /Optional/ The Discord (or similar) webhook URL to send notifications to. Good for monitoring as well.
-3. Create the following GitHub Actions variables in your repository settings if you desire:
-   - `ALLOWLIST_URLS`: Uses your own allowlists. One URL per line. Recommended allowlists will be used if this variable is not provided.
-   - `BLOCKLIST_URLS`: Uses your own blocklists. One URL per line. Recommended blocklists will be used if this variable is not provided.
-   - `BLOCK_PAGE_ENABLED`: Enable showing block page if host is blocked.
-4. Create a new file in the repository named `.github/workflows/main.yml` with the contents of `auto_update_github_action.yml` found in this repository. The default settings will update your filters every week at 3 AM UTC. You can change this by editing the `schedule` property.
-5. Enable GitHub Actions in your repository settings.
+To confirm the schedule itself worked, look for a run with the `schedule`
+event and a successful **Create or update rules and lists** step. A successful
+`push` or `workflow_dispatch` run is not proof the schedule fired. The separate
+Docker/container publishing workflow does not determine Gateway sync success.
+
+Required repository secrets: `CLOUDFLARE_API_TOKEN` (Zero Trust Read and Write)
+and `CLOUDFLARE_ACCOUNT_ID`. Optional secrets: `CLOUDFLARE_LIST_ITEM_LIMIT`,
+`PING_URL`, and `DISCORD_WEBHOOK_URL`. Optional repository variables:
+`ALLOWLIST_URLS`, `BLOCKLIST_URLS` (one URL per line), and `BLOCK_PAGE_ENABLED`.
+The built-in sources are used when source variables are empty.
+
+The workflow uses the repository's `.node-version` and lockfile, runs
+`node --test`, validates sources, previews the changes, and uploads an encrypted
+snapshot before applying. It does not cancel a sync that is already writing.
+The normal job uses `contents: read`; only the scheduled keepalive job has
+`actions: write`. The workflow stops if run in a private repository without an
+approved backup destination; it is configured for this public fork.
+
+### Read-only Gateway preview
+
+```sh
+npm ci
+npm run download
+npm run preview
+npm run preview -- --details
+```
+
+`preview` uses only GET requests and accepts a Zero Trust Read token with
+the account ID. It reports additions, removals, affected chunks and new lists
+without touching Cloudflare rules or lists. The default output shows counts;
+`--details` lists domains. The separate `npm run dry` checks local inputs
+without comparing them with Cloudflare.
+
+The same plan drives preview and apply. Apply refuses an empty blocklist, an
+incomplete list inventory, or a removal over the configured threshold (20%
+by default; local override: `CGPS_MAX_REMOVAL_PERCENT`). Each source must
+download successfully and contain at least one usable domain. A failed or
+invalid source leaves the previous merged input intact and stops the run.
+Transient reads retry at most four attempts. Ambiguous list writes are checked
+against fresh Cloudflare data instead of being repeated blindly.
+
+#### Private snapshots and recovery
+
+`npm run preview -- --snapshot=/path/to/private/before.json` saves a checksummed,
+account-bound snapshot outside the repository without changing Cloudflare.
+Existing snapshots are never overwritten. In Actions, only the encrypted
+`gateway-before.cms` is uploaded, for three days, before any apply step.
+The workflow stops if backup upload fails or the live lists no longer match
+the snapshot at apply time. GitHub contains only the public certificate.
+
+To inspect a possible recovery, decrypt the artifact with the separately
+stored private key, then compare the backup with a fresh private snapshot:
+
+```sh
+umask 077
+openssl cms -decrypt -binary -inform DER -in gateway-before.cms \
+  -recip .github/gateway-backup-recipient.pem -inkey /private/recovery-key.pem \
+  | gzip -dc > /private/before.json
+npm run preview -- --snapshot=/private/current.json
+npm run restore-preview -- /private/before.json /private/current.json
+```
+
+The offline recovery preview reports item and description changes. Missing,
+renamed, and new lists require manual review. It does not restore, delete
+lists, or update DNS rules. Never publish the private key or plaintext backup.
+
+### December 2026 changes in this fork
+
+- Corrected the three-hour cron and kept push and manual triggers distinct.
+- Switched from the moving upstream `v1` branch to the reviewed fork checkout,
+  pinned workflow actions, and prevented cancellation of in-flight syncs.
+- Added a read-only diff with per-list counts, source validation with atomic
+  local replacement, and guards for incomplete reads and excessive removals.
+- Added bounded read retries and verification of ambiguous writes rather than
+  replaying them.
+- Added private snapshots, authenticated encryption of CI backups, offline
+  recovery preview, and a final no-drift check before applying a plan.
+- Added tests for GET-only preview, a 64,000-domain fixture, incomplete API
+  responses, source failure, write interruption, snapshots, and the apply gate.
+  The 23-test suite passed on Node.js 26.13.1.
 
 ### DNS setup for Cloudflare Gateway
 
@@ -110,47 +179,3 @@ To see if e.g. your filter lists are valid without actually changing anything in
 ## License
 
 MIT License. See `LICENSE` for more information.
-
-
-### Read-only Gateway preview
-
-Run `npm run download` first to refresh the local inputs, then `npm run preview`
-to compare them with the managed Gateway lists. Use
-`npm run preview -- --details` to print the exact added and removed domains.
-Use a Cloudflare API token scoped to **Zero Trust Read**, plus the account ID.
-The preview only reads Gateway list data and does not modify lists, rules or
-scheduled runs. It also reports when the configured removal limit would block
-the plan (20% by default; override with `CGPS_MAX_REMOVAL_PERCENT`). The existing `npm run dry` still only processes the local inputs
-after downloading them; it does not compare with Gateway.
-
-Each downloaded source must return a successful, non-empty list with at least
-one usable domain. A failed source leaves the previous merged input intact and
-stops the command. The resulting files are replaced only after validation.
-
-#### Private snapshots and recovery preview
-
-`npm run preview -- --snapshot=/path/to/private/before.json` saves a
-checksummed, account-bound snapshot of the managed Gateway lists without writing
-to Cloudflare. Use a path outside the repository and do not publish it as a CI
-artifact. Existing snapshots are never overwritten. To see what restoring
-would change, capture a second snapshot and run
-`npm run restore-preview -- before.json current.json`. This command is offline.
-It reports item/description changes; missing, renamed or new lists require
-manual review. It does not delete lists, update DNS rules or apply a restore.
-For CI on this public fork, the scheduled job uses the checked-out commit, runs
-the tests and validates sources. Before applying, it saves a CMS-encrypted
-copy of the snapshot as a short-lived artifact and aborts if the live lists
-changed after capture. Only the public encryption certificate is in GitHub.
-For an authorized recovery, download the encrypted artifact and decrypt
-using the private recovery key kept separately:
-
-```sh
-openssl cms -decrypt -binary -inform DER -in gateway-before.cms \
-  -recip .github/gateway-backup-recipient.pem -inkey /private/recovery-key.pem \
-  | gzip -dc > /private/before.json
-```
-
-Do not publish that key or the decrypted snapshot. Recovery remains explicit;
-no process automatically deletes lists or rolls back a live account.
-
-
