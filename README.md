@@ -1,77 +1,76 @@
-# Cloudflare Gateway Pi-hole Scripts (CGPS)
+# سكربتات Pi-hole لـ Cloudflare Gateway ‏(CGPS)
 
-![Cloudflare Gateway Analytics screenshot showing a thousand blocked DNS requests](.github/images/gateway_analytics.png)
+![لقطة من إحصاءات Cloudflare Gateway تعرض ألف طلب DNS محظور](.github/images/gateway_analytics.png)
 
-Cloudflare Gateway allows you to create custom rules to filter HTTP, DNS, and network traffic based on your firewall policies. This is a collection of scripts that can be used to get a similar experience as if you were using Pi-hole, but with Cloudflare Gateway - so no servers to maintain or need to buy a Raspberry Pi!
+يتيح لك Cloudflare Gateway إنشاء قواعد لتصفية حركة HTTP وDNS وحركة الشبكة حسب سياسات جدار الحماية. هذه المجموعة من السكربتات تعطيك تجربة شبيهة بـ Pi-hole، لكن عبر Cloudflare Gateway، بدون خادم تديره أو جهاز Raspberry Pi تشتريه.
 
-## About the individual scripts
+<a name="about-the-individual-scripts"></a>
 
-- `cf_list_delete.js` - Deletes all lists created by CGPS from Cloudflare Gateway. This is useful for subsequent runs.
-- `cf_list_create.js` - Takes a blocklist.txt file containing domains and creates lists in Cloudflare Gateway
-- `cf_gateway_rule_create.js` - Creates a Cloudflare Gateway rule to block all traffic if it matches the lists created by CGPS.
-- `cf_gateway_rule_delete.js` - Deletes the Cloudflare Gateway rule created by CGPS. Useful for subsequent runs.
-- `download_lists.js` - Initiates blocklist and whitelist download.
+## وظيفة كل سكربت
 
-## Features
+- `cf_list_delete.js`: يحذف كل القوائم التي أنشأتها CGPS من Cloudflare Gateway. يُستخدم عند الحاجة إلى تنظيف القوائم قبل تشغيل لاحق.
+- `cf_list_create.js`: يقرأ النطاقات من `blocklist.txt` وينشئ قوائمها في Cloudflare Gateway.
+- `cf_gateway_rule_create.js`: ينشئ قاعدة في Cloudflare Gateway لحظر الحركة التي تطابق القوائم التي أنشأتها CGPS.
+- `cf_gateway_rule_delete.js`: يحذف قاعدة Cloudflare Gateway التي أنشأتها CGPS، عند الحاجة قبل تشغيل لاحق.
+- `download_lists.js`: يبدأ تنزيل قوائم الحظر والسماح.
 
-- Support for basic hosts files
-- Full support for domain lists
-- Automatically cleans up filter lists: removes duplicates, invalid domains, comments and more
-- Works **fully unattended**
-- **Allowlist support**, allowing you to prevent false positives and breakage by forcing trusted domains to always be unblocked.
-- Experimental **SNI-based filtering** that works independently of DNS settings, preventing unauthorized or malicious DNS changes from bypassing the filter.
-- Optional health check: Sends a ping request ensuring continuous monitoring and alerting for the workflow execution, or messages a Discord webhook with progress.
+<a name="features"></a>
 
-## Usage
+## المزايا
 
-### Prerequisites
+- يدعم ملفات hosts البسيطة وقوائم أسماء النطاقات.
+- ينظّف قوائم التصفية تلقائيًا: يزيل التكرار والنطاقات غير الصالحة والتعليقات وغيرها.
+- يعمل **تلقائيًا دون تدخل**.
+- يدعم **قائمة السماح** لاستثناء النطاقات الموثوقة وتجنّب الحظر بالخطأ وتعطّل المواقع.
+- يدعم **التصفية حسب SNI** تجريبيًا، وهي تعمل بمعزل عن إعدادات DNS حتى لا يتجاوز تغيير DNS غير المصرّح به التصفية.
+- يدعم مراقبة التشغيل اختياريًا بإرسال طلب ping لخدمة متابعة وتنبيه، أو إرسال تحديثات إلى Discord عبر webhook.
 
-1. Node.js installed on your machine
-2. Cloudflare [Zero Trust](https://one.dash.cloudflare.com/) account - the Free plan is enough. Use the Cloudflare [documentation](https://developers.cloudflare.com/cloudflare-one/) for details.
-3. Cloudflare email, API **token** with Zero Trust read and edit permissions, and account ID. See [here](https://github.com/mrrfv/cloudflare-gateway-pihole-scripts/blob/main/extended_guide.md#cloudflare_api_token) for more information about how to create the token.
-4. A file containing the domains you want to block - **max 300,000 domains for the free plan** - in the working directory named `blocklist.txt`. Mullvad provides awesome [DNS blocklists](https://github.com/mullvad/dns-blocklists) that work well with this project. A script that downloads recommended blocklists, `download_lists.js`, is included.
-5. Optional: You can whitelist domains by putting them in a file `allowlist.txt`. You can also use the `get_recomended_whitelist.sh` Bash script to get the recommended whitelists.
-6. Optional: A Discord (or similar) webhook URL to send notifications to.
+<a name="usage"></a>
 
-### Running locally
+## طريقة الاستخدام
 
-1. Clone this repository.
-2. Run `npm install` to install dependencies.
-3. Copy `.env.example` to `.env` and fill in the values.
-4. If you haven't downloaded any filters yourself, run the `node download_lists.js` command to download recommended filter lists (OISD Small and AdAway; about 50 000 domains).
-5. Run `node cf_list_create.js` to create the lists in Cloudflare Gateway. This will take a while.
-6. Run `node cf_gateway_rule_create.js` to create the firewall rule in Cloudflare Gateway.
-7. Profit! Time is money after all. You can update the lists by repeating steps 4, 5 and 6.
+<a name="prerequisites"></a>
 
-### Running in GitHub Actions
+### المتطلبات
 
-This fork runs the code from the exact repository commit checked out by
-[Update Filter Lists](.github/workflows/main.yml), not the upstream `v1` branch.
-The workflow is triggered by:
+1. تثبيت Node.js على جهازك.
+2. حساب Cloudflare [Zero Trust](https://one.dash.cloudflare.com/). الخطة المجانية تكفي للاستخدام الموضح هنا. راجع [توثيق Cloudflare](https://developers.cloudflare.com/cloudflare-one/) للتفاصيل.
+3. بريد حساب Cloudflare، ومعرّف الحساب، و**رمز API** بصلاحيتي قراءة وتعديل Zero Trust. راجع [دليل إنشاء الرمز](https://github.com/mrrfv/cloudflare-gateway-pihole-scripts/blob/main/extended_guide.md#cloudflare_api_token).
+4. ملف باسم `blocklist.txt` في مجلد العمل يحتوي على النطاقات المراد حظرها. الحد المذكور في توثيق المشروع الأصلي للخطة المجانية هو **300,000 نطاق**. يوفّر Mullvad [قوائم حظر DNS](https://github.com/mullvad/dns-blocklists) متوافقة مع المشروع، ويمكن استخدام `download_lists.js` لتنزيل القوائم الموصى بها.
+5. اختياريًا، ضع النطاقات المستثناة في `allowlist.txt`، أو استخدم سكربت Bash المسمّى `get_recomended_whitelist.sh` لتنزيل قوائم السماح الموصى بها.
+6. اختياريًا، أضف رابط webhook لخدمة Discord أو خدمة مشابهة لإرسال الإشعارات.
 
-- The schedule `17 */3 * * *`: once every three hours at minute 17 (UTC).
-- A push to `main`, unless CI is explicitly skipped.
-- The optional **Run workflow** button in Actions.
+<a name="running-locally"></a>
 
-To confirm the schedule itself worked, look for a run with the `schedule`
-event and a successful **Create or update rules and lists** step. A successful
-`push` or `workflow_dispatch` run is not proof the schedule fired. The separate
-Docker/container publishing workflow does not determine Gateway sync success.
+### التشغيل على جهازك
 
-Required repository secrets: `CLOUDFLARE_API_TOKEN` (Zero Trust Read and Write)
-and `CLOUDFLARE_ACCOUNT_ID`. Optional secrets: `CLOUDFLARE_LIST_ITEM_LIMIT`,
-`PING_URL`, and `DISCORD_WEBHOOK_URL`. Optional repository variables:
-`ALLOWLIST_URLS`, `BLOCKLIST_URLS` (one URL per line), and `BLOCK_PAGE_ENABLED`.
-The built-in sources are used when source variables are empty.
+1. استنسخ هذا المستودع.
+2. نفّذ `npm install` لتثبيت الاعتماديات.
+3. انسخ `.env.example` إلى `.env` وعبّئ الإعدادات.
+4. إذا لم تُنزّل قوائم بنفسك، شغّل `node download_lists.js` لتنزيل القوائم الموصى بها (OISD Small وAdAway، نحو 50 ألف نطاق بحسب التوثيق الأصلي).
+5. شغّل `node cf_list_create.js` لإنشاء القوائم في Cloudflare Gateway. قد يستغرق ذلك بعض الوقت.
+6. شغّل `node cf_gateway_rule_create.js` لإنشاء قاعدة جدار الحماية في Cloudflare Gateway.
+7. لتحديث القوائم، كرّر الخطوات 4 و5 و6.
 
-The workflow uses the repository's `.node-version` and lockfile, runs
-`node --test`, validates sources, previews the changes, and uploads an encrypted
-snapshot before applying. It does not cancel a sync that is already writing.
-The normal job uses `contents: read`; only the scheduled keepalive job has
-`actions: write`. The workflow stops if run in a private repository without an
-approved backup destination; it is configured for this public fork.
+<a name="running-in-github-actions"></a>
 
-### Read-only Gateway preview
+### التشغيل عبر GitHub Actions
+
+يشغّل سير العمل [Update Filter Lists](.github/workflows/main.yml) الكود من نفس نسخة الالتزام التي جلبها من هذا المستودع، وليس من فرع `v1` في المشروع الأصلي. وله ثلاث طرق تشغيل:
+
+- الجدول `17 */3 * * *`: مرة كل ثلاث ساعات عند الدقيقة 17 بالتوقيت العالمي (UTC).
+- دفع تغييرات إلى `main`، ما لم يُضبط الالتزام لتخطّي تشغيل CI.
+- زر **Run workflow** الاختياري في تبويب Actions.
+
+للتأكد من أن الجدولة نفسها اشتغلت، ابحث عن تشغيل بحدث `schedule` وتحقّق من نجاح خطوة **Create or update rules and lists**. نجاح `push` أو `workflow_dispatch` لا يثبت أن الجدولة اشتغلت. ونشر صورة Docker سير عمل مستقل ولا يحدد نجاح مزامنة Gateway.
+
+أسرار المستودع المطلوبة: `CLOUDFLARE_API_TOKEN` بصلاحيتي Zero Trust Read وWrite، و`CLOUDFLARE_ACCOUNT_ID`. الأسرار الاختيارية: `CLOUDFLARE_LIST_ITEM_LIMIT` و`PING_URL` و`DISCORD_WEBHOOK_URL`. متغيرات المستودع الاختيارية: `ALLOWLIST_URLS` و`BLOCKLIST_URLS` (رابط واحد في كل سطر)، و`BLOCK_PAGE_ENABLED`. تُستخدم المصادر المدمجة إذا تُركت متغيرات المصادر فارغة.
+
+يعتمد سير العمل على `.node-version` وملف قفل الاعتماديات، ويشغّل `node --test`، ويتحقق من المصادر، ويعرض التغييرات، ويرفع نسخة مشفّرة قبل تطبيقها. لا يلغي المزامنة إذا كانت تكتب بالفعل. صلاحية المهمة الرئيسية هي `contents: read`، ولا تملك `actions: write` إلا مهمة إبقاء سير العمل نشطًا في التشغيل المجدول. سير العمل مُعدّ لهذا المستودع العام، ويتوقف في المستودعات الخاصة إذا لم تُعتمد وجهة لحفظ النسخة الاحتياطية.
+
+<a name="read-only-gateway-preview"></a>
+
+### معاينة تغييرات Gateway بدون كتابة
 
 ```sh
 npm ci
@@ -80,31 +79,17 @@ npm run preview
 npm run preview -- --details
 ```
 
-`preview` uses only GET requests and accepts a Zero Trust Read token with
-the account ID. It reports additions, removals, affected chunks and new lists
-without touching Cloudflare rules or lists. The default output shows counts;
-`--details` lists domains. The separate `npm run dry` checks local inputs
-without comparing them with Cloudflare.
+تستخدم `preview` طلبات GET فقط، ويكفيها رمز بصلاحية Zero Trust Read ومعرّف الحساب. تعرض الإضافات والحذف وأجزاء القوائم المتأثرة والقوائم الجديدة دون تعديل القواعد أو القوائم في Cloudflare. المخرجات الافتراضية تعرض الأعداد فقط، و`--details` يعرض أسماء النطاقات. أما `npm run dry` فيفحص المدخلات المحلية دون مقارنتها مع Cloudflare.
 
-The same plan drives preview and apply. Apply refuses an empty blocklist, an
-incomplete list inventory, or a removal over the configured threshold (20%
-by default; local override: `CGPS_MAX_REMOVAL_PERCENT`). Each source must
-download successfully and contain at least one usable domain. A failed or
-invalid source leaves the previous merged input intact and stops the run.
-Transient reads retry at most four attempts. Ambiguous list writes are checked
-against fresh Cloudflare data instead of being repeated blindly.
+تستخدم المعاينة والتطبيق خطة التغييرات نفسها. يتوقف التطبيق إذا كانت قائمة الحظر فارغة، أو تعذّر جلب كل القوائم، أو تجاوز الحذف الحد المسموح به (20% افتراضيًا، ويمكن تغييره محليًا عبر `CGPS_MAX_REMOVAL_PERCENT`). يجب تنزيل كل مصدر بنجاح وأن يحتوي على نطاق صالح واحد على الأقل. إذا فشل مصدر أو كان غير صالح، يتوقف التشغيل وتبقى المدخلات المدمجة السابقة سليمة. تُعاد محاولة القراءة عند الأعطال المؤقتة بحد أقصى أربع محاولات إجمالًا. وإذا كانت نتيجة الكتابة غير مؤكدة، يقرأ السكربت حالة القائمة من Cloudflare بدل تكرار الكتابة دون تحقق.
 
-#### Private snapshots and recovery
+<a name="private-snapshots-and-recovery"></a>
 
-`npm run preview -- --snapshot=/path/to/private/before.json` saves a checksummed,
-account-bound snapshot outside the repository without changing Cloudflare.
-Existing snapshots are never overwritten. In Actions, only the encrypted
-`gateway-before.cms` is uploaded, for three days, before any apply step.
-The workflow stops if backup upload fails or the live lists no longer match
-the snapshot at apply time. GitHub contains only the public certificate.
+#### النسخ الاحتياطية الخاصة ومعاينة الاسترجاع
 
-To inspect a possible recovery, decrypt the artifact with the separately
-stored private key, then compare the backup with a fresh private snapshot:
+يحفظ `npm run preview -- --snapshot=/path/to/private/before.json` نسخة مرتبطة بالحساب ومزوّدة ببصمة تحقق خارج المستودع، دون تعديل Cloudflare. لا يستبدل نسخة موجودة. في Actions، يُرفع الملف المشفّر `gateway-before.cms` فقط، ويُحتفظ به ثلاثة أيام. يتم ذلك قبل التطبيق، ويتوقف سير العمل إذا فشل الرفع أو لم تعد القوائم الفعلية مطابقة للنسخة وقت التطبيق. لا يحتوي GitHub إلا على الشهادة العامة.
+
+لمراجعة استرجاع محتمل، فكّ تشفير الملف بالمفتاح الخاص المحفوظ بشكل منفصل، ثم قارن النسخة الاحتياطية بلقطة خاصة حديثة:
 
 ```sh
 umask 077
@@ -115,79 +100,84 @@ npm run preview -- --snapshot=/private/current.json
 npm run restore-preview -- /private/before.json /private/current.json
 ```
 
-The offline recovery preview reports item and description changes. Missing,
-renamed, and new lists require manual review. It does not restore, delete
-lists, or update DNS rules. Never publish the private key or plaintext backup.
+تعرض معاينة الاسترجاع دون اتصال تغييرات العناصر والأوصاف. تحتاج القوائم المفقودة أو الجديدة أو التي تغيّر اسمها إلى مراجعة يدوية. المعاينة لا تسترجع شيئًا ولا تحذف قوائم ولا تعدّل قواعد DNS. **لا تنشر المفتاح الخاص أو النسخة الاحتياطية بعد فك التشفير.**
 
-### Docker image for this fork
+<a name="docker-image-for-this-fork"></a>
 
-The [container workflow](.github/workflows/build.yml) builds the checked-out
-commit for `linux/amd64` and `linux/arm64`, publishes it to
-`ghcr.io/kkffu/cloudflare-gateway-pihole-scripts`, and verifies both platforms
-at the published digest. Relevant changes on `main`, published releases, and
-the Docker workflow's **Run workflow** button can trigger it independently of
-the DNS sync. On `main`, the package receives `main`, `latest`, and commit
-tags. Release builds also receive their release tag. Authenticate to GHCR
-when the package requires access. Building or publishing does not run the
-container or touch your Cloudflare account.
+### صورة Docker لهذا المستودع
 
-### December 2026 changes in this fork
+يبني [سير عمل الحاوية](.github/workflows/build.yml) صورة من نفس الالتزام الذي جلبه، لمنصتي `linux/amd64` و`linux/arm64`، وينشرها في `ghcr.io/kkffu/cloudflare-gateway-pihole-scripts` ويتحقق من أن الصورة المنشورة تدعم المنصتين. يبدأ البناء عند تغييرات ذات صلة في `main`، أو عند نشر إصدار، أو عبر زر **Run workflow** الخاص بـ Docker، بشكل مستقل عن مزامنة DNS. على `main` تحمل الصورة الوسوم `main` و`latest` ووسم الالتزام. وتحمل صور الإصدارات وسم الإصدار أيضًا. سجّل الدخول إلى GHCR إذا كانت الحزمة تتطلب صلاحية للوصول. بناء الصورة أو نشرها لا يشغّل الحاوية ولا يغيّر أي شيء في حساب Cloudflare.
 
-- Corrected the three-hour cron and kept push and manual triggers distinct.
-- Switched from the moving upstream `v1` branch to the reviewed fork checkout,
-  pinned workflow actions, and prevented cancellation of in-flight syncs.
-- Added a read-only diff with per-list counts, source validation with atomic
-  local replacement, and guards for incomplete reads and excessive removals.
-- Added bounded read retries and verification of ambiguous writes rather than
-  replaying them.
-- Added private snapshots, authenticated encryption of CI backups, offline
-  recovery preview, and a final no-drift check before applying a plan.
-- Added tests for GET-only preview, a 64,000-domain fixture, incomplete API
-  responses, source failure, write interruption, snapshots, and the apply gate.
-  The 23-test suite passed on Node.js 26.13.1.
+<a name="december-2026-changes-in-this-fork"></a>
 
-### DNS setup for Cloudflare Gateway
+### تغييرات ديسمبر 2026 في هذا المستودع
 
-1. Go to your Cloudflare Zero Trust dashboard, and navigate to Networks -> Resolvers & Proxies -> DNS locations.
-2. Click on the default location or create one if it doesn't exist.
-3. Configure your router or device based on the provided DNS addresses.
+- تصحيح الجدولة لتعمل مرة كل ثلاث ساعات، والإبقاء على التشغيل عند الدفع والتشغيل اليدوي كخيارين منفصلين.
+- استخدام الالتزام المُراجع من هذا المستودع بدل فرع `v1` المتغيّر في المشروع الأصلي، وتثبيت إصدارات إجراءات GitHub، ومنع إلغاء المزامنة أثناء التشغيل.
+- إضافة معاينة للقراءة فقط تُظهر عدد التغييرات لكل قائمة، والتحقق من المصادر قبل استبدال الملفات المحلية دفعة واحدة، وإيقاف التطبيق عند نقص البيانات أو تجاوز حد الحذف.
+- تحديد عدد محاولات القراءة والتحقق من حالة الكتابة غير المؤكدة بدل تكرارها.
+- إضافة نسخ احتياطية خاصة، وتشفير موثَّق لنسخ CI، ومعاينة استرجاع دون اتصال، وتحقّق أخير قبل التطبيق من أن حالة القوائم لم تتغير.
+- إضافة اختبارات للمعاينة بطلبات GET فقط، وقائمة اختبار فيها 64 ألف نطاق، وردود API الناقصة، وفشل المصادر، وانقطاع الكتابة، والنسخ الاحتياطية، وشروط السماح بالتطبيق. نجح الاختبار الكامل، وعدده 23 اختبارًا، على Node.js 26.13.1.
 
-Alternatively, you can install the Cloudflare WARP client and log in to Zero Trust. This method proxies your traffic over Cloudflare servers, meaning it works similarly to a commercial VPN. You need to do this if you want to use the SNI-based filtering feature, as it requires Cloudflare to inspect your raw traffic (HTTPS remains encrypted if "TLS decryption" is disabled).
+<a name="dns-setup-for-cloudflare-gateway"></a>
 
-### Malware blocking
+### إعداد DNS في Cloudflare Gateway
 
-The default filter lists are only optimized for ad & tracker blocking because Cloudflare Zero Trust itself comes with much more advanced security features. It's recommended that you create your own Cloudflare Gateway firewall policies that leverage those features on top of CGPS.
+1. افتح لوحة Cloudflare Zero Trust وانتقل إلى **Networks → Resolvers & Proxies → DNS locations**.
+2. افتح موقع DNS الافتراضي أو أنشئ موقعًا إذا لم يكن موجودًا.
+3. اضبط الراوتر أو الجهاز على عناوين DNS التي تظهر لك.
 
-### Dry runs
+بدلًا من ذلك، يمكنك تثبيت عميل Cloudflare WARP وتسجيل الدخول إلى Zero Trust. يمرّر WARP اتصالك عبر خوادم Cloudflare، بطريقة مشابهة لخدمات VPN التجارية. تحتاج إلى ذلك لاستخدام تصفية SNI، لأن Cloudflare تحتاج إلى فحص حركة الاتصال. ويظل محتوى HTTPS مشفّرًا إذا كان خيار **TLS decryption** معطّلًا.
 
-To see if e.g. your filter lists are valid without actually changing anything in your Cloudflare account, you can set the `DRY_RUN` environment variable to 1, either in `.env` or the regular way. This will only print info such as the lists that would be created or the amount of duplicate domains to the console.
+<a name="malware-blocking"></a>
 
-**Warning:** This currently only works for `cf_list_create.js`.
+### حظر البرمجيات الخبيثة
 
-<!-- markdownlint-disable-next-line MD026 -->
-## Why not...
+تركّز قوائم التصفية الافتراضية على حظر الإعلانات وأدوات التتبّع. للحماية من البرمجيات الخبيثة، يُنصح بإضافة سياسات أمان خاصة بك في Cloudflare Gateway إلى جانب قوائم CGPS، للاستفادة من ميزات الحماية في Zero Trust.
 
-### Pi-hole or Adguard Home?
+<a name="dry-runs"></a>
 
-- Complex setup to get it working outside your home
-- Requires a Raspberry Pi
+### اختبار محلي دون تطبيق التغييرات
 
-### NextDNS?
+لفحص صلاحية قوائم التصفية دون تعديل حسابك في Cloudflare، اجعل قيمة متغير البيئة `DRY_RUN` تساوي 1 في `.env` أو في بيئة التشغيل. سيعرض السكربت معلومات مثل القوائم التي سينشئها وعدد النطاقات المكررة في الطرفية.
 
-- DNS filtering is disabled after 300,000 queries per month on the free plan
+**تنبيه:** يعمل هذا الخيار حاليًا مع `cf_list_create.js` فقط.
 
-### Cloudflare Gateway?
+<a name="why-not"></a>
 
-- Requires a valid payment card or PayPal account
-- Limit of 300k domains on the free plan
+## مقارنة بالبدائل
 
-### a hosts file?
+<a name="pi-hole-or-adguard-home"></a>
 
-- Potential performance issues, especially on [Windows](https://github.com/StevenBlack/hosts/issues/93)
-- No filter updates
-- Doesn't work for your mobile device
-- No statistics on how many domains you've blocked
+### Pi-hole أو AdGuard Home
 
-## License
+- يحتاج إعدادًا إضافيًا لكي يعمل خارج شبكتك المنزلية.
+- يحتاج جهازًا يشغّله، مثل Raspberry Pi.
 
-MIT License. See `LICENSE` for more information.
+<a name="nextdns"></a>
+
+### NextDNS
+
+- بحسب توثيق المشروع الأصلي، تتوقف تصفية DNS في الخطة المجانية بعد 300,000 استعلام في الشهر.
+
+<a name="cloudflare-gateway"></a>
+
+### Cloudflare Gateway
+
+- يذكر توثيق المشروع الأصلي اشتراط بطاقة دفع صالحة أو حساب PayPal.
+- الحد المذكور في التوثيق الأصلي للخطة المجانية هو 300 ألف نطاق.
+
+<a name="a-hosts-file"></a>
+
+### ملف hosts
+
+- قد يؤثر على الأداء، خصوصًا على [Windows](https://github.com/StevenBlack/hosts/issues/93).
+- لا يوفّر تحديثًا تلقائيًا للفلاتر.
+- ليس حلًا عمليًا لأجهزة الجوال.
+- لا يعرض إحصاءات بعدد النطاقات المحظورة.
+
+<a name="license"></a>
+
+## الترخيص
+
+المشروع مرخّص بموجب MIT. راجع ملف `LICENSE` للمزيد من المعلومات.
